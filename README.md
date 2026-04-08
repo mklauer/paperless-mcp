@@ -2,6 +2,13 @@
 
 An MCP (Model Context Protocol) server for interacting with a Paperless-NGX API server. This server provides tools for managing documents, tags, correspondents, and document types in your Paperless-NGX instance.
 
+## Features
+
+- 🔐 **Per-request authentication** - No server-side credential storage when using HTTP mode
+- 👥 **Multi-user support** - Each client authenticates with their own API token
+- 📡 **Two transport modes** - stdio (local) and HTTP (remote/server-based)
+- 🔧 **Full Paperless-NGX API** - Complete document, tag, correspondent, and type management
+
 ## Quick Start
 
 ### Installation
@@ -328,22 +335,85 @@ This MCP server implements endpoints from the Paperless-NGX REST API. For more d
 
 The MCP server can be run in two modes:
 
-### 1. stdio (default)
+### 1. stdio (default) - Local Mode
 
-This is the default mode. The server communicates over stdio, suitable for CLI and direct integrations.
+This is the default mode for local use. The server communicates over stdio, suitable for CLI and direct integrations with Claude Desktop/VSCode.
 
-```
+```bash
 npm run start -- <baseUrl> <token>
 ```
 
-### 2. HTTP (Streamable HTTP Transport)
-
-To run the server as an HTTP service, use the `--http` flag. You can also specify the port with `--port` (default: 3000). This mode requires [Express](https://expressjs.com/) to be installed (it is included as a dependency).
-
-```
-npm run start -- <baseUrl> <token> --http --port 3000
+**Example:**
+```bash
+npm run start -- http://localhost:8000 your-api-token
 ```
 
-- The MCP API will be available at `POST /mcp` on the specified port.
-- Each request is handled statelessly, following the [StreamableHTTPServerTransport](https://github.com/modelcontextprotocol/typescript-sdk) pattern.
-- GET and DELETE requests to `/mcp` will return 405 Method Not Allowed.
+### 2. HTTP (Streamable HTTP Transport) - Remote Server Mode
+
+To run the server as a remote HTTP service accessible by multiple clients, use the `--http` flag. You can also specify the port with `--port` (default: 3000).
+
+```bash
+npm run start -- --http --port 3000
+```
+
+**Important:** When running in HTTP mode:
+- Only `PAPERLESS_URL` environment variable is required
+- **No API token needed server-side** - tokens are provided per-request by clients
+- Set environment variable: `export PAPERLESS_URL=http://your-paperless-instance:8000`
+
+#### Per-Request Authentication
+
+When the server runs in HTTP mode, clients must provide their API token with each request via the `Authorization` header. This provides:
+
+- ✅ **No server-side credentials** - tokens travel with each client request
+- ✅ **Multi-user support** - different users can use different tokens/permissions
+- ✅ **Individual audit trails** - each request traced to specific user
+- ✅ **Better security** - token compromise only affects one user
+
+**Claude Code Configuration for HTTP Mode:**
+
+```bash
+# Store your personal token securely
+export PAPERLESS_TOKEN="your-api-token-here"
+
+# Add MCP server with authentication header
+claude mcp add paperless-mcp \
+  --transport http-sse \
+  --header "Authorization: Bearer $PAPERLESS_TOKEN" \
+  https://your-server.com/mcp
+```
+
+**Supported Authorization Header Formats:**
+- `Authorization: Bearer <token>` (recommended)
+- `Authorization: Token <token>`
+- `Authorization: <token>` (raw token)
+
+#### HTTP Endpoints
+
+When running in HTTP mode:
+
+- `POST /mcp` - Main MCP endpoint (requires `Authorization` header)
+  - Returns 401 Unauthorized if Authorization header is missing
+  - Validates token against Paperless-NGX API for each request
+  
+- `GET /sse` - Server-Sent Events endpoint for persistent connections
+- `POST /messages` - Message endpoint for SSE sessions
+- `GET /mcp` - Returns 405 Method Not Allowed
+- `DELETE /mcp` - Returns 405 Method Not Allowed
+
+**Testing the HTTP Endpoint:**
+
+```bash
+# Test without authentication (should return 401)
+curl -X POST https://your-server.com/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","method":"tools/list","id":1}'
+
+# Test with valid token (should return list of tools)
+curl -X POST https://your-server.com/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -d '{"jsonrpc":"2.0","method":"tools/list","id":1}'
+```
