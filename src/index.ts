@@ -52,14 +52,17 @@ async function main() {
     }
   }
 
-  // Initialize API client and server once
-  // Note: In HTTP mode, API instances are created per-request with client's token
-  // const api = new PaperlessAPI(baseUrl, token);
+  // Initialize server once
   const server = new McpServer({ name: "paperless-ngx", version: "1.0.0" });
-  registerDocumentTools(server, useHttp ? undefined : api);
-  registerTagTools(server, useHttp ? undefined : api);
-  registerCorrespondentTools(server, useHttp ? undefined : api);
-  registerDocumentTypeTools(server, useHttp ? undefined : api);
+
+  // In stdio mode, create API instance with token from command line
+  // In HTTP mode, API instances are created per-request with client's token
+  const api = !useHttp ? new PaperlessAPI(baseUrl!, token!) : undefined;
+
+  registerDocumentTools(server, api);
+  registerTagTools(server, api);
+  registerCorrespondentTools(server, api);
+  registerDocumentTypeTools(server, api);
 
   if (useHttp) {
     const app = express();
@@ -195,7 +198,6 @@ async function main() {
   } else {
     // stdio mode: use command-line provided token
     const transport = new StdioServerTransport();
-    const api = new PaperlessAPI(baseUrl, token!);
     await server.connect(transport);
   }
 }
