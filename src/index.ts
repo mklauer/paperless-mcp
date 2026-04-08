@@ -89,6 +89,9 @@ async function main() {
     const app = express();
     app.use(express.json());
 
+    // Store transports for SSE sessions
+    const sseTransports: Record<string, SSEServerTransport> = {};
+
     app.post("/mcp", async (req, res) => {
       try {
         // Extract Authorization header for per-request authentication
