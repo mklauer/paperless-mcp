@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export function registerDocumentTools(server, api) {
+export function registerDocumentTools(server, api?) {
   server.tool(
     "bulk_edit_documents",
     "Perform bulk operations on multiple documents simultaneously: set correspondent/type/tags, delete, reprocess, merge, split, rotate, or manage permissions. Efficient for managing large document collections.",
@@ -51,9 +51,15 @@ export function registerDocumentTools(server, api) {
       degrees: z.number().optional().describe("Rotation angle in degrees when method is 'rotate'. Use 90, 180, or 270 for standard rotations."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
+      // In HTTP mode, extract API from request context; in stdio mode, use passed api
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
       const { documents, method, ...parameters } = args;
-      return api.bulkEditDocuments(documents, method, parameters);
+      return apiInstance.bulkEditDocuments(documents, method, parameters);
     }
   );
 
@@ -73,12 +79,17 @@ export function registerDocumentTools(server, api) {
       custom_fields: z.array(z.number()).optional().describe("Array of custom field IDs to associate with this document. Custom fields store additional metadata."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
       const binaryData = Buffer.from(args.file, "base64");
       const blob = new Blob([binaryData]);
       const file = new File([blob], args.filename);
       const { file: _, filename: __, ...metadata } = args;
-      return api.postDocument(file, metadata);
+      return apiInstance.postDocument(file, metadata);
     }
   );
 
@@ -90,8 +101,13 @@ export function registerDocumentTools(server, api) {
       id: z.number().describe("Unique document ID. Get this from search_documents results. Returns full document metadata, content preview, and associated tags/correspondent/type."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.getDocument(args.id);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.getDocument(args.id);
     }
   );
 
@@ -104,8 +120,13 @@ export function registerDocumentTools(server, api) {
       page_size: z.number().optional().describe("Number of documents per page (default 25, max 100). Smaller page sizes help avoid token limits when many documents match."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.searchDocuments(args.query, args.page, args.page_size);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.searchDocuments(args.query, args.page, args.page_size);
     }
   );
 
@@ -117,8 +138,13 @@ export function registerDocumentTools(server, api) {
       original: z.boolean().optional().describe("Whether to download the original uploaded file (true) or the processed/archived version (false, default). Original files preserve exact formatting but may not include OCR improvements."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      const response = await api.downloadDocument(args.id, args.original);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      const response = await apiInstance.downloadDocument(args.id, args.original);
       return {
         blob: Buffer.from(await response.arrayBuffer()).toString("base64"),
         filename:

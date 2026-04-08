@@ -25,13 +25,16 @@ async function main() {
 
   if (useHttp) {
     baseUrl = process.env.PAPERLESS_URL;
-    token = process.env.API_KEY;
-    if (!baseUrl || !token) {
+    if (!baseUrl) {
       console.error(
-        "When using --http, PAPERLESS_URL and API_KEY environment variables must be set."
+        "When using --http, PAPERLESS_URL environment variable must be set."
+      );
+      console.error(
+        "Note: API tokens are provided per-request via Authorization header."
       );
       process.exit(1);
     }
+    // Token will be provided per-request via Authorization header
   } else {
     baseUrl = args[0];
     token = args[1];
@@ -50,12 +53,13 @@ async function main() {
   }
 
   // Initialize API client and server once
-  const api = new PaperlessAPI(baseUrl, token);
+  // Note: In HTTP mode, API instances are created per-request with client's token
+  // const api = new PaperlessAPI(baseUrl, token);
   const server = new McpServer({ name: "paperless-ngx", version: "1.0.0" });
-  registerDocumentTools(server, api);
-  registerTagTools(server, api);
-  registerCorrespondentTools(server, api);
-  registerDocumentTypeTools(server, api);
+  registerDocumentTools(server, useHttp ? undefined : api);
+  registerTagTools(server, useHttp ? undefined : api);
+  registerCorrespondentTools(server, useHttp ? undefined : api);
+  registerDocumentTypeTools(server, useHttp ? undefined : api);
 
   if (useHttp) {
     const app = express();
@@ -66,12 +70,45 @@ async function main() {
 
     app.post("/mcp", async (req, res) => {
       try {
+        // Extract Authorization header for per-request authentication
+        const authHeader = req.headers["authorization"];
+
+        if (!authHeader) {
+          res.status(401).json({
+            jsonrpc: "2.0",
+            error: {
+              code: -32001,
+              message:
+                "Authorization header required. Please provide your Paperless API token via 'Authorization: Bearer <token>' or 'Authorization: Token <token>'.",
+            },
+            id: null,
+          });
+          return;
+        }
+
+        // Parse token from header (support "Bearer <token>", "Token <token>", or raw token)
+        let token: string;
+        if (authHeader.startsWith("Bearer ")) {
+          token = authHeader.substring(7);
+        } else if (authHeader.startsWith("Token ")) {
+          token = authHeader.substring(6);
+        } else {
+          token = authHeader;
+        }
+
+        // Create per-request API instance with client's token
+        const requestApi = new PaperlessAPI(baseUrl!, token);
+
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
         });
         res.on("close", () => {
           transport.close();
         });
+
+        // Store API instance in request for tool handlers to access
+        (req as any)._paperlessApi = requestApi;
+
         await server.connect(transport);
         await transport.handleRequest(req, res, req.body);
       } catch (error) {
@@ -156,7 +193,9 @@ async function main() {
       );
     });
   } else {
+    // stdio mode: use command-line provided token
     const transport = new StdioServerTransport();
+    const api = new PaperlessAPI(baseUrl, token!);
     await server.connect(transport);
   }
 }

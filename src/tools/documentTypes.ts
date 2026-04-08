@@ -1,14 +1,19 @@
 import { z } from "zod";
 
-export function registerDocumentTypeTools(server, api) {
+export function registerDocumentTypeTools(server, api?) {
   server.tool(
     "list_document_types",
     "Retrieve all available document types for categorizing documents by purpose or format (Invoice, Receipt, Contract, etc.). Returns names and automatic matching rules.",
     {
     // No parameters - returns all available document types
   }, async (args, extra) => {
-    if (!api) throw new Error("Please configure API connection first");
-    return api.getDocumentTypes();
+    const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+    if (!apiInstance) {
+      throw new Error(
+        "Authorization required. Please provide Paperless API token via Authorization header."
+      );
+    }
+    return apiInstance.getDocumentTypes();
   });
 
   server.tool(
@@ -22,8 +27,13 @@ export function registerDocumentTypeTools(server, api) {
         .optional().describe("How to match text patterns: 'any'=any word matches, 'all'=all words must match, 'exact'=exact phrase match, 'regular expression'=use regex patterns, 'fuzzy'=approximate matching with typos. Default is 'any'."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.createDocumentType(args);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.createDocumentType(args);
     }
   );
 
@@ -49,8 +59,13 @@ export function registerDocumentTypeTools(server, api) {
       merge: z.boolean().optional().describe("Whether to merge with existing permissions (true) or replace them entirely (false). Default is false."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.bulkEditObjects(
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.bulkEditObjects(
         args.document_type_ids,
         "document_types",
         args.operation,

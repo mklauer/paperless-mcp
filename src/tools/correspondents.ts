@@ -1,13 +1,18 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp";
 import { z } from "zod";
 
-export function registerCorrespondentTools(server: McpServer, api) {
+export function registerCorrespondentTools(server: McpServer, api?) {
   server.tool(
     "list_correspondents",
     "Retrieve all available correspondents (people, companies, organizations that send/receive documents). Returns names and automatic matching patterns for document assignment.",
     { }, async (args, extra) => {
-    if (!api) throw new Error("Please configure API connection first");
-    return api.getCorrespondents();
+    const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+    if (!apiInstance) {
+      throw new Error(
+        "Authorization required. Please provide Paperless API token via Authorization header."
+      );
+    }
+    return apiInstance.getCorrespondents();
   });
 
   server.tool(
@@ -21,8 +26,13 @@ export function registerCorrespondentTools(server: McpServer, api) {
         .optional().describe("How to match text patterns: 'any'=any word matches, 'all'=all words must match, 'exact'=exact phrase match, 'regular expression'=use regex patterns, 'fuzzy'=approximate matching with typos. Default is 'any'."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.createCorrespondent(args);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.createCorrespondent(args);
     }
   );
 
@@ -48,8 +58,13 @@ export function registerCorrespondentTools(server: McpServer, api) {
       merge: z.boolean().optional().describe("Whether to merge with existing permissions (true) or replace them entirely (false). Default is false."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.bulkEditObjects(
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.bulkEditObjects(
         args.correspondent_ids,
         "correspondents",
         args.operation,

@@ -1,14 +1,19 @@
 import { z } from "zod";
 
-export function registerTagTools(server, api) {
+export function registerTagTools(server, api?) {
   server.tool(
     "list_tags",
     "Retrieve all available tags for labeling and organizing documents. Returns tag names, colors, and matching rules for automatic assignment.",
     {
     // No parameters - returns all available tags
   }, async (args, extra) => {
-    if (!api) throw new Error("Please configure API connection first");
-    return api.getTags();
+    const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+    if (!apiInstance) {
+      throw new Error(
+        "Authorization required. Please provide Paperless API token via Authorization header."
+      );
+    }
+    return apiInstance.getTags();
   });
 
   server.tool(
@@ -24,8 +29,13 @@ export function registerTagTools(server, api) {
       matching_algorithm: z.number().int().min(0).max(4).optional().describe("How to match text patterns: 0=any word, 1=all words, 2=exact phrase, 3=regular expression, 4=fuzzy matching. Default is 0 (any word)."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.createTag(args);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.createTag(args);
     }
   );
 
@@ -43,8 +53,13 @@ export function registerTagTools(server, api) {
       matching_algorithm: z.number().int().min(0).max(4).optional().describe("Algorithm for pattern matching: 0=any word, 1=all words, 2=exact phrase, 3=regular expression, 4=fuzzy matching."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.updateTag(args.id, args);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.updateTag(args.id, args);
     }
   );
 
@@ -55,8 +70,13 @@ export function registerTagTools(server, api) {
       id: z.number().describe("ID of the tag to permanently delete. This will remove the tag from all documents that currently use it. Use list_tags to find tag IDs."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.deleteTag(args.id);
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.deleteTag(args.id);
     }
   );
 
@@ -82,8 +102,13 @@ export function registerTagTools(server, api) {
       merge: z.boolean().optional().describe("Whether to merge with existing permissions (true) or replace them entirely (false). Default is false."),
     },
     async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      return api.bulkEditObjects(
+      const apiInstance = api || (extra as any)?._paperlessApi || ((extra as any)?.req)?._paperlessApi;
+      if (!apiInstance) {
+        throw new Error(
+          "Authorization required. Please provide Paperless API token via Authorization header."
+        );
+      }
+      return apiInstance.bulkEditObjects(
         args.tag_ids,
         "tags",
         args.operation,
