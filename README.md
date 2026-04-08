@@ -11,15 +11,18 @@ An MCP (Model Context Protocol) server for interacting with a Paperless-NGX API 
 
 ## Quick Start
 
-### Installation
+### Local Installation (stdio mode)
+
+This is the traditional setup where the MCP server runs locally on your machine.
+
 1. Install the MCP server:
 ```bash
 npm install -g paperless-mcp
 ```
 
-2. Add it to your Claude's MCP configuration:
+2. Add it to your Claude configuration:
 
-For VSCode extension, edit `~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json`:
+**For Claude Desktop app** - Edit config via Settings → Developer → Edit Config:
 ```json
 {
   "mcpServers": {
@@ -31,7 +34,7 @@ For VSCode extension, edit `~/Library/Application Support/Code/User/globalStorag
 }
 ```
 
-For Claude desktop app, edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
+**For Claude Code VSCode extension** - Edit `~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json`:
 ```json
 {
   "mcpServers": {
@@ -49,11 +52,85 @@ For Claude desktop app, edit `~/Library/Application Support/Claude/claude_deskto
    3. Select "My Profile"
    4. Click the circular arrow button to generate a new token
 
-4. Replace the placeholders in your MCP config:
+4. Replace the placeholders:
    - `http://your-paperless-instance:8000` with your Paperless-NGX URL
    - `your-api-token` with the token you just generated
 
-That's it! Now you can ask Claude to help you manage your Paperless-NGX documents.
+5. Restart Claude Desktop or reload VSCode
+
+### Remote Installation (HTTP/SSE mode)
+
+This setup is for connecting to a remote MCP server that's already deployed (e.g., on a shared server). This is ideal for:
+- Multi-user environments
+- Centralized deployments
+- Claude Desktop with Pro plan (supports remote MCP servers)
+
+#### Prerequisites
+- A deployed paperless-mcp server running in HTTP mode
+- Your personal Paperless API token
+
+#### Claude Desktop (Pro Plan)
+
+1. **Open Claude Desktop Settings**:
+   - Click your profile icon (bottom left)
+   - Go to **Settings** → **Developer** → **Edit Config**
+
+2. **Add the remote server configuration**:
+   ```json
+   {
+     "mcpServers": {
+       "paperless-mcp": {
+         "url": "https://your-server.com/sse",
+         "transport": "sse",
+         "headers": {
+           "Authorization": "Bearer your-api-token-here"
+         }
+       }
+     }
+   }
+   ```
+
+3. **Replace the placeholders**:
+   - `https://your-server.com/sse` with your MCP server URL (use `/sse` endpoint for persistent connection)
+   - `your-api-token-here` with your Paperless API token
+
+4. **Save and restart Claude Desktop**
+
+5. **Verify the connection**:
+   - After restart, you should see a hammer icon (🔨) in the text input area
+   - Click it to see available tools from paperless-mcp
+
+**Alternative: Using HTTP transport (stateless)**
+```json
+{
+  "mcpServers": {
+    "paperless-mcp": {
+      "url": "https://your-server.com/mcp",
+      "transport": "http",
+      "headers": {
+        "Authorization": "Bearer your-api-token-here"
+      }
+    }
+  }
+}
+```
+
+**Note**: SSE (`/sse`) is recommended for Claude Desktop as it provides a persistent connection.
+
+#### Claude Code (CLI)
+
+```bash
+# Store your token securely
+export PAPERLESS_TOKEN="your-api-token-here"
+
+# Add the remote MCP server
+claude mcp add paperless-mcp https://your-server.com/sse \
+  -t sse \
+  -H "Authorization: Bearer $PAPERLESS_TOKEN"
+
+# Verify connection
+claude mcp list
+```
 
 ## Example Usage
 
