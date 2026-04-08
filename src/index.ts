@@ -57,7 +57,28 @@ async function main() {
 
   // In stdio mode, create API instance with token from command line
   // In HTTP mode, API instances are created per-request with client's token
-  const api = !useHttp ? new PaperlessAPI(baseUrl!, token!) : undefined;
+  let api: PaperlessAPI | undefined;
+  let currentApiInstance: PaperlessAPI | undefined;
+
+  if (!useHttp) {
+    api = new PaperlessAPI(baseUrl!, token!);
+  } else {
+    // In HTTP mode, create a Proxy that dynamically resolves to current request's API
+    api = new Proxy({} as PaperlessAPI, {
+      get(target, prop) {
+        if (!currentApiInstance) {
+          throw new Error(
+            "Authorization required. Please provide Paperless API token via Authorization header."
+          );
+        }
+        const value = (currentApiInstance as any)[prop];
+        if (typeof value === "function") {
+          return value.bind(currentApiInstance);
+        }
+        return value;
+      },
+    });
+  }
 
   registerDocumentTools(server, api);
   registerTagTools(server, api);
@@ -67,9 +88,6 @@ async function main() {
   if (useHttp) {
     const app = express();
     app.use(express.json());
-
-    // Store transports for each session
-    const sseTransports: Record<string, SSEServerTransport> = {};
 
     app.post("/mcp", async (req, res) => {
       try {
@@ -100,17 +118,16 @@ async function main() {
         }
 
         // Create per-request API instance with client's token
-        const requestApi = new PaperlessAPI(baseUrl!, token);
+        currentApiInstance = new PaperlessAPI(baseUrl!, token);
 
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
         });
+
         res.on("close", () => {
+          currentApiInstance = undefined;
           transport.close();
         });
-
-        // Store API instance in request for tool handlers to access
-        (req as any)._paperlessApi = requestApi;
 
         await server.connect(transport);
         await transport.handleRequest(req, res, req.body);
